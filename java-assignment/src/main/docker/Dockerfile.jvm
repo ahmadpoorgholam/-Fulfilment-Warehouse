@@ -1,0 +1,51 @@
+####
+# JVM-mode container for the Fulfilment Warehouse Monolith (Quarkus)
+#
+# This Dockerfile supports TWO modes:
+# 1. Fast local mode (recommended for dev): Run `./mvnw package` first, then:
+#      docker build -f src/main/docker/Dockerfile.jvm -t fulfilment/warehouse-monolith-jvm .
+# 2. Self-contained mode (great for CI / docker compose):
+#      The image will compile the application inside Docker. No local JDK needed.
+#
+# For docker compose:
+#   docker compose up -d --build     # Builds everything inside Docker + starts DB + app
+#
+# This uses a multi-stage build + the Red Hat run-java.sh script.
+###
+# =========================
+# Build stage (with JDK + Maven)
+# =========================
+FROM maven:3.9-eclipse-temurin-17 AS builder
+
+WORKDIR /build
+
+# Copy pom (wrapper not needed inside the official Maven image)
+COPY pom.xml .
+COPY .mvn .mvn
+
+# Build using the mvn command provided by the Maven Docker image (much more reliable than mvnw in containers)
+COPY src ./src
+RUN mvn package -DskipTests -B --no-transfer-progress -q
+
+
+
+# =========================
+# Runtime stage (small JRE image)
+# =========================
+FROM registry.access.redhat.com/ubi8/openjdk-17:1.19
+
+ENV LANGUAGE='en_US:en'
+ENV JAVA_OPTS_APPEND="-Dquarkus.http.host=0.0.0.0 -Djava.util.logging.manager=org.jboss.logmanager.LogManager"
+ENV JAVA_APP_JAR="/deployments/quarkus-run.jar"
+
+EXPOSE 8080
+USER 185
+
+# Copy the built quarkus-app layers from the builder stage
+COPY --from=builder --chown=185 /build/target/quarkus-app/lib/     /deployments/lib/
+COPY --from=builder --chown=185 /build/target/quarkus-app/app/     /deployments/app/
+COPY --from=builder --chown=185 /build/target/quarkus-app/quarkus/ /deployments/quarkus/
+COPY --from=builder --chown=185 /build/target/quarkus-app/*.jar    /deployments/
+
+ENTRYPOINT [ "/opt/jboss/container/java/run/run-java.sh" ]
+

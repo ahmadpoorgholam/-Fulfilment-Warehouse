@@ -1,0 +1,52 @@
+version: '3.8'
+
+# Docker Compose for local development and integration testing of the Fulfilment Monolith.
+# This gives you a consistent PostgreSQL database without relying on Quarkus Dev Services.
+#
+# Usage:
+#   docker compose up -d db          # Start only Postgres
+#   docker compose up -d --build     # Start Postgres + build & run the app entirely inside Docker (no local JDK needed)
+#   docker compose down -v           # Clean shutdown + remove volumes
+#
+# The Dockerfile.jvm now supports self-contained builds via multi-stage (Maven + JDK inside the image).
+
+services:
+  db:
+    image: postgres:15-alpine
+    container_name: fulfilment-db
+    environment:
+      POSTGRES_USER: quarkus_test
+      POSTGRES_PASSWORD: quarkus_test
+      POSTGRES_DB: quarkus_test
+    ports:
+      - "15432:5432"
+    volumes:
+      - fulfilment-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U quarkus_test -d quarkus_test"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # Optional: Run the packaged application inside Docker (JVM mode)
+  app:
+    build:
+      context: .
+      dockerfile: src/main/docker/Dockerfile.jvm
+    container_name: fulfilment-app
+    ports:
+      - "8080:8080"
+    environment:
+      QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://db:5432/quarkus_test
+      QUARKUS_DATASOURCE_USERNAME: quarkus_test
+      QUARKUS_DATASOURCE_PASSWORD: quarkus_test
+      QUARKUS_HIBERNATE_ORM_DATABASE_GENERATION: drop-and-create
+      QUARKUS_HIBERNATE_ORM_SQL_LOAD_SCRIPT: import.sql
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  fulfilment-db-data:

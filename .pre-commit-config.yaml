@@ -1,0 +1,34 @@
+# Pre-commit hooks for the Fulfilment Warehouse Monolith assignment.
+#
+# Install: pip install pre-commit && pre-commit install
+# Run manually: pre-commit run --all-files
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.5.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+        # We have a docker-compose.yml; this will validate basic YAML syntax
+      - id: check-merge-conflict
+      - id: check-json
+      - id: check-toml
+      - id: mixed-line-ending
+        args: ['--fix=lf']
+
+  # Optional but recommended for Markdown (case-study + READMEs)
+  - repo: https://github.com/igorshubovych/markdownlint-cli
+    rev: v0.38.0
+    hooks:
+      - id: markdownlint
+        args: ['--disable', 'MD013', '--']   # disable line-length for practicality in docs
+
+  # You can later add Java formatting (e.g. spotless or google-java-format)
+  # if the team agrees on a formatter.
+  # Example (requires Java + spotless-maven plugin configured):
+  # - repo: https://github.com/macisamuele/language-formatters-pre-commit-hooks
+  #   rev: v2.12.0
+  #   hooks:
+  #     - id: pretty-format-java
+  #       args: ['--autofix']

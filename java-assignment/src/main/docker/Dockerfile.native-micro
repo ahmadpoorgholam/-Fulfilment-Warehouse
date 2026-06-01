@@ -1,0 +1,19 @@
+####
+# Minimal native container for the Fulfilment Warehouse Monolith (Quarkus)
+# Uses Quarkus micro base image for smallest possible footprint.
+#
+# Build:   ./mvnw package -Dnative
+# Image:   docker build -f src/main/docker/Dockerfile.native-micro -t fulfilment/warehouse-monolith-native-micro .
+# Run:     docker run -i --rm -p 8080:8080 fulfilment/warehouse-monolith-native-micro
+###
+FROM quay.io/quarkus/quarkus-micro-image:2.0
+WORKDIR /work/
+RUN chown 1001 /work \
+    && chmod "g+rwX" /work \
+    && chown 1001:root /work
+COPY --chown=1001:root target/*-runner /work/application
+
+EXPOSE 8080
+USER 1001
+
+ENTRYPOINT ["./application", "-Dquarkus.http.host=0.0.0.0"]

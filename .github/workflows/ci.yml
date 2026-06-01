@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  pre-commit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install pre-commit
+        run: pip install pre-commit
+      - name: Run pre-commit
+        run: pre-commit run --all-files
+
+  build:
+    runs-on: ubuntu-latest
+    needs: pre-commit
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Build and run unit tests with coverage
+        working-directory: java-assignment
+        run: ./mvnw clean verify -B --no-transfer-progress
+
+      - name: Upload JaCoCo coverage report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: jacoco-report
+          path: java-assignment/target/site/jacoco/
+          retention-days: 30
+
+  integration-tests:
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Package application
+        working-directory: java-assignment
+        run: ./mvnw package -B --no-transfer-progress -DskipTests
+
+      - name: Run Integration Tests
+        working-directory: java-assignment
+        run: ./mvnw verify -Pintegration-test -B --no-transfer-progress
+
+      - name: Upload Integration Test Reports
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: it-reports
+          path: |
+            java-assignment/target/failsafe-reports/
+            java-assignment/target/surefire-reports/
+          retention-days: 14
